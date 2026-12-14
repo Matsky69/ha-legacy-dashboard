@@ -47,7 +47,7 @@ OPTIONS_FILE = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))
 
 
 def load_options():
-    opts = {"dashboards": ["dashboard-kitchen"], "language": "en"}
+    opts = {"dashboards": ["dashboard-kitchen"], "language": "en", "appearance": "auto"}
     if OPTIONS_FILE.exists():
         opts.update(json.loads(OPTIONS_FILE.read_text()))
     if os.environ.get("DASHBOARDS"):
@@ -75,6 +75,7 @@ class Hass:
         self.templates = {}
         self.template_subs = {}
         self.lovelace = {}
+        self.themes = {}
         self.mdi = json.loads((APP_DIR / "mdi.json").read_text())
         self.tz = ZoneInfo(env("TZ") or "UTC")
         self.used = set()
@@ -193,6 +194,7 @@ class Hass:
         await self.subscribe({"type": "subscribe_events", "event_type": "lovelace_updated"}, self._on_lovelace)
         await self.subscribe({"type": "subscribe_events", "event_type": "entity_registry_updated"},
                              lambda e: asyncio.ensure_future(self._load_registry()))
+        await self.subscribe({"type": "subscribe_events", "event_type": "themes_updated"}, self._on_themes)
         try:
             self.tz = ZoneInfo((await self.call({"type": "get_config"})).get("time_zone") or "UTC")
         except Exception as e:  # noqa: BLE001
@@ -201,6 +203,7 @@ class Hass:
         self.states = {s["entity_id"]: self._slim(s) for s in states}
         await self._load_registry()
         await self._load_translations()
+        await self._load_themes()
         for d in self.allowed_dashboards:
             await self._load_lovelace(d)
 
@@ -247,8 +250,49 @@ class Hass:
         self.lovelace[dash] = cfg
         self._bump_config()
 
+    async def _load_themes(self):
+        try:
+            self.themes = (await self.call({"type": "frontend/get_themes"})).get("themes") or {}
+        except Exception as e:  # noqa: BLE001
+            LOG.warning("themes: %s", e)
+
+    def _on_themes(self, event):
+        async def reload():
+            await self._load_themes()
+            self._bump_config()
+            self.notify(kind="reload")
+        asyncio.ensure_future(reload())
+
+    def appearance(self, view):
+        """'light' or 'dark' for a view.
+
+        The appearance option can force one. With 'auto', the view's Home
+        Assistant theme decides: a theme with a light background gives the
+        light palette. That way an automation that switches view themes by the
+        sun (day theme / night theme) switches this page too. No theme: dark.
+        """
+        forced = self.opts.get("appearance", "auto")
+        if forced in ("light", "dark"):
+            return forced
+        theme = self.themes.get((view or {}).get("theme") or "")
+        if not isinstance(theme, dict):
+            return "dark"
+        modes = theme.get("modes") or {}
+        if modes:
+            # A theme with both modes follows the viewer's system in HA; old
+            # tablets can't tell us theirs, so use the one the theme has.
+            if "dark" in modes:
+                return "dark"
+            theme = dict(theme, **(modes.get("light") or {}))
+        for key in ("lovelace-background", "primary-background-color", "card-background-color"):
+            rgb = render.color_rgb(theme.get(key))
+            if rgb:
+                lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+                return "light" if lum > 140 else "dark"
+        return "dark"
+
     def _bump_config(self):
-        blob = json.dumps(self.lovelace, sort_keys=True) + static_version()
+        blob = json.dumps([self.lovelace, self.themes], sort_keys=True) + static_version()
         self.config_ver = hashlib.sha1(blob.encode()).hexdigest()[:10]
 
     @staticmethod
@@ -426,7 +470,7 @@ class Hass:
         if len(self.actions) > 5000:
             self.actions = dict(ctx.actions)
         return {"layout": layout, "cards": cards, "css": css, "tabs": tabs, "views": views, "vidx": vidx,
-                "title": (view.get("title") or cfg.get("title") or dash)}
+                "title": (view.get("title") or cfg.get("title") or dash), "mode": self.appearance(view)}
 
 
 def static_version():
@@ -436,6 +480,8 @@ def static_version():
     return h.hexdigest()[:8]
 
 
+THEME_COLORS = {"dark": "#0e1216", "light": "#eef1f5"}
+
 PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -443,7 +489,7 @@ PAGE = """<!DOCTYPE html>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="{title}">
-<meta name="theme-color" content="#101418">
+<meta name="theme-color" content="{theme_color}">
 <title>{title}</title>
 <link rel="apple-touch-icon" href="/static/apple-touch-icon-180.png">
 <link rel="apple-touch-icon" sizes="152x152" href="/static/apple-touch-icon-152.png">
@@ -456,7 +502,7 @@ PAGE = """<!DOCTYPE html>
 <link rel="stylesheet" href="/static/style.css?{sv}">
 <style>{css}</style>
 </head>
-<body data-ver="{ver}" data-rev="{rev}" data-d="{dash}" data-v="{view}" data-e="{more}">
+<body class="{mode}" data-ver="{ver}" data-rev="{rev}" data-d="{dash}" data-v="{view}" data-e="{more}">
 <div id="offline" class="offline{off}">Reconnecting to Home Assistant…</div>
 {tabs}
 <main id="view">{layout}</main>
@@ -478,7 +524,7 @@ async def page(request):
     v = request.query.get("v", "")
     more = request.query.get("e", "")
     r = await hass.render(dash, v, more)
-    html = PAGE.format(title=render.E(r["title"]), sv=static_version(), css=r["css"], ver=hass.config_ver,
+    html = PAGE.format(title=render.E(r["title"]), mode=r["mode"], theme_color=THEME_COLORS[r["mode"]], sv=static_version(), css=r["css"], ver=hass.config_ver,
                        rev=hass.rev, dash=render.E(dash), view=render.E(render.view_path(r["views"][r["vidx"]], r["vidx"]) if r["views"] else ""),
                        off="" if hass.connected else " show", tabs=r["tabs"], layout=r["layout"],
                        more=render.E(more))

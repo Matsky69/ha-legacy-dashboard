@@ -123,7 +123,7 @@ def _arc(p0, p1, r=40, cx=50, cy=50):
 
 def gauge(pct, col, segments=None, needle=False):
     """Half-circle gauge like HA's. pct 0..1 (None: no value). segments: [(from_frac, colour), ...]."""
-    parts = ['<path d="%s" fill="none" stroke="#2a313a" stroke-width="12"/>' % _arc(0, 1)]
+    parts = ['<path d="%s" fill="none" class="gtrack" stroke="#2a313a" stroke-width="12"/>' % _arc(0, 1)]
     if needle and segments:
         for i, (f, c) in enumerate(segments):
             to = segments[i + 1][0] if i + 1 < len(segments) else 1.0
@@ -133,6 +133,6 @@ def gauge(pct, col, segments=None, needle=False):
         parts.append('<path d="%s" fill="none" stroke="%s" stroke-width="12"/>' % (_arc(0, min(1.0, pct)), col))
     if needle and pct is not None:
         a = math.pi * (1 - min(1.0, max(0.0, pct)))
-        parts.append('<line x1="50" y1="50" x2="%.2f" y2="%.2f" stroke="#e8eaed" stroke-width="3" stroke-linecap="round"/>'
-                     '<circle cx="50" cy="50" r="4" fill="#e8eaed"/>' % (50 + 34 * math.cos(a), 50 - 34 * math.sin(a)))
+        parts.append('<line x1="50" y1="50" x2="%.2f" y2="%.2f" class="gneedle" stroke="#e8eaed" stroke-width="3" stroke-linecap="round"/>'
+                     '<circle cx="50" cy="50" r="4" class="gneedle" fill="#e8eaed"/>' % (50 + 34 * math.cos(a), 50 - 34 * math.sin(a)))
     return '<svg class="gsvg" viewBox="0 0 100 56">%s</svg>' % "".join(parts)
