@@ -88,3 +88,10 @@
 - Demo site: a sample dashboard rendered by the app on GitHub Pages, rebuilt
   on every push. `app.js` has a demo mode (no live updates; buttons explain
   that it's a demo).
+
+## 0.3.0
+
+- Light appearance. New `appearance` option: `auto` (default) follows the
+  view's Home Assistant theme (light background gives the light look, so a
+  day/night theme automation switches the tablet too), or force `dark` or
+  `light`. Open pages switch by themselves when the theme changes.

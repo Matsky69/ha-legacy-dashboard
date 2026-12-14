@@ -14,6 +14,11 @@ refreshes the cards when states change.
   `dashboard-kitchen`). The first one is the default; others open with
   `/?d=<url_path>`. Only these dashboards are served.
 - `language`: language for state names (`en`, `da`, ...).
+- `appearance`: `auto` (default), `dark` or `light`. With `auto` the page
+  follows each view's Home Assistant theme: a theme with a light background
+  gives the light look, anything else the dark one. So if an automation puts
+  a day theme on the view at sunrise and a night theme after sunset, the
+  tablet switches with it, without a reload by hand.
 
 ## Supported cards
 

@@ -139,7 +139,8 @@ class Builder:
         view = r["views"][r["vidx"]]
         vpath = render.view_path(view, r["vidx"])
         doc = server.PAGE.format(
-            title=render.E("%s · Legacy Dashboard demo" % r["title"]), sv=self.version, css=r["css"] + DEMO_CSS,
+            title=render.E("%s · Legacy Dashboard demo" % r["title"]), mode=r["mode"],
+            theme_color=server.THEME_COLORS[r["mode"]], sv=self.version, css=r["css"] + DEMO_CSS,
             ver="demo", rev=0, dash=DASH, view=render.E(vpath), off="", tabs=r["tabs"], layout=r["layout"],
             more=render.E(more))
         doc = doc.replace('<noscript><meta http-equiv="refresh" content="30"></noscript>\n', "")
