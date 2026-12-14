@@ -379,54 +379,57 @@ ha-alert[alert-type="success"] { border-left-color: #66bb6a; background: rgba(10
 .mq > * { -webkit-flex: 1 1 auto; flex: 1 1 auto; width: 100%; }
 
 /* ---- light appearance ----
- * <body class="light"> when the view's Home Assistant theme has a light
+ * <body class="theme-light"> when the view's Home Assistant theme has a light
  * background (or the appearance option says light). Overrides only colours;
  * no custom properties, so iOS 9 and Android 4.4 still work. */
-body.light { background: #eef1f5; color: #111827; }
-.light .card, .light .chip, .light .pcard { background: #fff; border-color: #e2e6ec; }
-.light .card { -webkit-box-shadow: 0 1px 3px rgba(15, 23, 42, .08); box-shadow: 0 1px 3px rgba(15, 23, 42, .08); }
-.light .note, .light .heading, .light .markdown.plain, .light .pchips .chip { background: transparent; -webkit-box-shadow: none; box-shadow: none; }
-.light .tab { background: #fff; color: #4b5563; }
-.light .tab.sel { background: #dbe6f5; color: #111827; }
-.light .ctitle, .light .ptitle b, .light .mtext b, .light .wcond b, .light .wicon .ic, .light .addform input { color: #111827; }
-.light .sec, .light .rsec, .light .rsection, .light .gname, .light .gstate, .light .gicon, .light .shead,
-.light .heading.subtitle .htext, .light .clock .date, .light .wtemp small, .light .wcond, .light .fl,
-.light .mtext, .light .ptitle, .light .pclose, .light .plabel, .light .swatch .sl, .light .lbmsg, .light .cax,
-.light .ricon, .light .ctitle .ic, .light .htext .ic, .light .chip .ic, .light .chip .bn, .light .button .bicon .ic,
-.light .sval small, .light .gval small { color: #4b5563; }
-.light .note, .light .row.empty, .light .lbig .ic, .light .chart.empty, .light .taxis, .light .msrc, .light .flo { color: #8a94a0; }
-.light .rstate, .light .chip, .light .pill, .light .fday .ic, .light .legend, .light .tlname { color: #374151; }
-.light .tile .ibox, .light .phead .ibox { background: #e9edf2; color: #4b5563; }
-.light .tbtn, .light .pill, .light .fbtn, .light .bigbtn, .light .md code, .light .roundbtn.small { background: #e9edf2; }
-.light .roundbtn, .light .addbtn { background: #dbe6f5; }
-.light .divider, .light .bar { background: #e5e7eb; }
-.light .md th, .light .md td { border-bottom-color: #e5e7eb; }
-.light .rbtn { background: #e6effc; color: #2563eb; }
-.light .md a { color: #2563eb; }
-.light .sw { background: #cfd5dc; }
-.light .sw .knob { background: #fff; }
-.light .sw.on { background: #e8a33d; }
-.light .addform input { background: #f7f8fa; border-color: #d5dbe2; }
-.light .todo .cbox { border-color: #9ca3af; }
-.light form.err .card, .light form.err .row { background: #fde2e1; }
-.light .overlay { background: rgba(15, 23, 42, .4); }
-.light .pcap { color: #fff; }
-.light .swatch .dot { border-color: #d5dbe2; }
-.light .swatch.sel .dot { border-color: #111827; }
+body.theme-light { background: #eef1f5; color: #111827; }
+.theme-light .card, .theme-light .chip, .theme-light .pcard { background: #fff; border-color: #e2e6ec; }
+.theme-light .card { -webkit-box-shadow: 0 1px 3px rgba(15, 23, 42, .08); box-shadow: 0 1px 3px rgba(15, 23, 42, .08); }
+.theme-light .note, .theme-light .heading, .theme-light .markdown.plain, .theme-light .pchips .chip { background: transparent; -webkit-box-shadow: none; box-shadow: none; }
+.theme-light .tab { background: #fff; color: #4b5563; }
+.theme-light .tab.sel { background: #dbe6f5; color: #111827; }
+.theme-light .ctitle, .theme-light .ptitle b, .theme-light .mtext b, .theme-light .wcond b, .theme-light .wicon .ic, .theme-light .addform input { color: #111827; }
+.theme-light .sec, .theme-light .rsec, .theme-light .rsection, .theme-light .gname, .theme-light .gstate, .theme-light .gicon, .theme-light .shead,
+.theme-light .heading.subtitle .htext, .theme-light .clock .date, .theme-light .wtemp small, .theme-light .wcond, .theme-light .fl,
+.theme-light .mtext, .theme-light .ptitle, .theme-light .pclose, .theme-light .plabel, .theme-light .swatch .sl, .theme-light .lbmsg, .theme-light .cax,
+.theme-light .ricon, .theme-light .ctitle .ic, .theme-light .htext .ic, .theme-light .chip .ic, .theme-light .chip .bn, .theme-light .button .bicon .ic,
+.theme-light .sval small, .theme-light .gval small { color: #4b5563; }
+.theme-light .note, .theme-light .row.empty, .theme-light .lbig .ic, .theme-light .chart.empty, .theme-light .taxis, .theme-light .msrc, .theme-light .flo { color: #8a94a0; }
+.theme-light .rstate, .theme-light .chip, .theme-light .pill, .theme-light .fday .ic, .theme-light .legend, .theme-light .tlname { color: #374151; }
+.theme-light .tile .ibox, .theme-light .phead .ibox { background: #e9edf2; color: #4b5563; }
+.theme-light .tbtn, .theme-light .pill, .theme-light .fbtn, .theme-light .bigbtn, .theme-light .md code, .theme-light .roundbtn.small { background: #e9edf2; }
+.theme-light .roundbtn, .theme-light .addbtn { background: #dbe6f5; }
+.theme-light .divider, .theme-light .bar { background: #e5e7eb; }
+.theme-light .md th, .theme-light .md td { border-bottom-color: #e5e7eb; }
+.theme-light .rbtn { background: #e6effc; color: #2563eb; }
+.theme-light .md a { color: #2563eb; }
+.theme-light .sw { background: #cfd5dc; }
+.theme-light .sw .knob { background: #fff; }
+.theme-light .sw.on { background: #e8a33d; }
+.theme-light .addform input { background: #f7f8fa; border-color: #d5dbe2; }
+.theme-light .todo .cbox { border-color: #9ca3af; }
+.theme-light form.err .card, .theme-light form.err .row { background: #fde2e1; }
+.theme-light .overlay { background: rgba(15, 23, 42, .4); }
+.theme-light .pcap { color: #fff; }
+.theme-light .swatch .dot { border-color: #d5dbe2; }
+.theme-light .swatch.sel .dot { border-color: #111827; }
 /* "on" accents: darker amber and teal so they read on white */
-.light .on .ibox, .light .on.tile .ibox, .light .bigbtn.on { background: rgba(245, 158, 11, .16); color: #c27400; }
-.light .button.on .bicon .ic, .light .ricon.on, .light .gicon.on, .light .chip.on .ic, .light .light.on .lbig .ic, .light .peon { color: #d98500; }
-.light .d-switch.on .ibox, .light .d-input_boolean.on .ibox, .light .d-fan.on .ibox { background: rgba(37, 99, 235, .12); color: #2563eb; }
-.light .d-alarm_control_panel.on .ibox, .light .d-vacuum.on .ibox, .light .d-sensor .ibox, .light .d-weather .ibox, .light .ahead .ic { color: #0f8a7e; }
-.light .d-binary_sensor.on .ibox { background: rgba(15, 138, 126, .12); color: #0f8a7e; }
-.light .d-sensor.on .ibox { background: #e9edf2; }
-.light .bar span { background: #14a597; }
+.theme-light .on .ibox, .theme-light .on.tile .ibox, .theme-light .bigbtn.on { background: rgba(245, 158, 11, .16); color: #c27400; }
+.theme-light .button.on .bicon .ic, .theme-light .ricon.on, .theme-light .gicon.on, .theme-light .chip.on .ic, .theme-light .light.on .lbig .ic, .theme-light .peon { color: #d98500; }
+.theme-light .d-switch.on .ibox, .theme-light .d-input_boolean.on .ibox, .theme-light .d-fan.on .ibox { background: rgba(37, 99, 235, .12); color: #2563eb; }
+.theme-light .d-alarm_control_panel.on .ibox, .theme-light .d-vacuum.on .ibox, .theme-light .d-sensor .ibox, .theme-light .d-weather .ibox, .theme-light .ahead .ic { color: #0f8a7e; }
+.theme-light .d-binary_sensor.on .ibox { background: rgba(15, 138, 126, .12); color: #0f8a7e; }
+.theme-light .d-sensor.on .ibox { background: #e9edf2; }
+.theme-light .bar span { background: #14a597; }
 /* clock, gauge and charts */
-.light .aclock circle { fill: #f7f8fa; stroke: #d5dbe2; }
-.light .aclock .ticks line { stroke: #9ca3af; }
-.light .aclock .ahh, .light .aclock .ahm { stroke: #111827; }
-.light .aclock .ahc, .light .gneedle { fill: #111827; }
-.light line.gneedle { stroke: #111827; }
-.light .gtrack { stroke: #e5e7eb; }
-.light .cax span { background: rgba(255, 255, 255, .85); }
-.light .tlbar { background: #e5e7eb; }
+.theme-light .aclock circle { fill: #f7f8fa; stroke: #d5dbe2; }
+.theme-light .aclock .ticks line { stroke: #9ca3af; }
+.theme-light .aclock .ahh, .theme-light .aclock .ahm { stroke: #111827; }
+.theme-light .aclock .ahc, .theme-light .gneedle { fill: #111827; }
+.theme-light line.gneedle { stroke: #111827; }
+.theme-light .gtrack { stroke: #e5e7eb; }
+.theme-light .cax span { background: rgba(255, 255, 255, .85); }
+.theme-light .tlbar { background: #e5e7eb; }
+/* selected pills and feature buttons keep their highlight (the grey above
+   has the same specificity as .pill.sel / .fbtn.sel and comes later) */
+.theme-light .pill.sel, .theme-light .fbtn.sel { background: #f59e0b; color: #111827; }

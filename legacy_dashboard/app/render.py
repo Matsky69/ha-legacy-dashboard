@@ -5,6 +5,7 @@ flexbox CSS; app.js (ES5) adds live refresh on top. Buttons are forms that POST
 an action id to /do. The id is a hash of the action the server rendered, so a
 client can only run actions that are on a dashboard.
 """
+import colorsys
 import hashlib
 import html
 import json
@@ -88,7 +89,7 @@ NAMED_COLORS = {
 
 
 def color_rgb(value):
-    """'green', '#4caf50', '#4cf' or [r, g, b] -> (r, g, b), or None."""
+    """'green', '#4caf50', '#4cf', rgb(a)(), hsl(a)() or [r, g, b] -> (r, g, b), or None."""
     if isinstance(value, (list, tuple)) and len(value) == 3:
         return tuple(int(v) for v in value)
     if not isinstance(value, str):
@@ -96,15 +97,19 @@ def color_rgb(value):
     v = value.strip().lower()
     if v in NAMED_COLORS:
         return NAMED_COLORS[v]
-    m = re.match(r"^#([0-9a-f]{3}|[0-9a-f]{6})$", v)
+    m = re.match(r"^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$", v)
     if m:
         h = m.group(1)
-        if len(h) == 3:
+        if len(h) <= 4:
             h = "".join(c * 2 for c in h)
-        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-    m = re.match(r"^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$", v)
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))   # alpha ignored
+    m = re.match(r"^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*[\d.]+%?\s*)?\)$", v)
     if m:
-        return tuple(int(x) for x in m.groups())
+        return tuple(min(255, int(x)) for x in m.groups())
+    m = re.match(r"^hsla?\(\s*([\d.]+)(?:deg)?\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*(?:,\s*[\d.]+%?\s*)?\)$", v)
+    if m:
+        hh, ss, ll = (float(x) for x in m.groups())
+        return tuple(int(round(c * 255)) for c in colorsys.hls_to_rgb((hh % 360) / 360.0, min(ll, 100) / 100.0, min(ss, 100) / 100.0))
     return None
 
 
@@ -1698,7 +1703,6 @@ def favorite_rgb(fav):
     if "color_temp_kelvin" in fav:
         return kelvin_rgb(fav["color_temp_kelvin"])
     if "hs_color" in fav:
-        import colorsys
         h, sat = fav["hs_color"]
         return tuple(int(v * 255) for v in colorsys.hsv_to_rgb(h / 360.0, sat / 100.0, 1))
     return (200, 200, 200)

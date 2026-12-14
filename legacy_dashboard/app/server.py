@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
@@ -76,6 +77,7 @@ class Hass:
         self.template_subs = {}
         self.lovelace = {}
         self.themes = {}
+        self.default_theme = ""
         self.mdi = json.loads((APP_DIR / "mdi.json").read_text())
         self.tz = ZoneInfo(env("TZ") or "UTC")
         self.used = set()
@@ -252,7 +254,9 @@ class Hass:
 
     async def _load_themes(self):
         try:
-            self.themes = (await self.call({"type": "frontend/get_themes"})).get("themes") or {}
+            res = await self.call({"type": "frontend/get_themes"})
+            self.themes = res.get("themes") or {}
+            self.default_theme = res.get("default_theme") or ""
         except Exception as e:  # noqa: BLE001
             LOG.warning("themes: %s", e)
 
@@ -274,7 +278,9 @@ class Hass:
         forced = self.opts.get("appearance", "auto")
         if forced in ("light", "dark"):
             return forced
-        theme = self.themes.get((view or {}).get("theme") or "")
+        # A view without a theme uses Home Assistant's default theme, as in HA.
+        name = (view or {}).get("theme") or self.default_theme
+        theme = self.themes.get(name or "")
         if not isinstance(theme, dict):
             return "dark"
         modes = theme.get("modes") or {}
@@ -285,14 +291,26 @@ class Hass:
                 return "dark"
             theme = dict(theme, **(modes.get("light") or {}))
         for key in ("lovelace-background", "primary-background-color", "card-background-color"):
-            rgb = render.color_rgb(theme.get(key))
+            rgb = render.color_rgb(self._theme_value(theme, key))
+            if not rgb and key != "lovelace-background":
+                # Themes often also give "r, g, b" in rgb-<name>.
+                rgb = render.color_rgb("rgb(%s)" % (self._theme_value(theme, "rgb-" + key) or ""))
             if rgb:
                 lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
                 return "light" if lum > 140 else "dark"
         return "dark"
 
+    @staticmethod
+    def _theme_value(theme, key, depth=0):
+        """A theme variable, with var(--other) followed inside the same theme."""
+        val = theme.get(key)
+        m = re.match(r"^\s*var\(\s*--([\w-]+)\s*(?:,\s*(.+?))?\s*\)\s*$", val) if isinstance(val, str) else None
+        if m and depth < 5:
+            return Hass._theme_value(theme, m.group(1), depth + 1) or m.group(2)
+        return val
+
     def _bump_config(self):
-        blob = json.dumps([self.lovelace, self.themes], sort_keys=True) + static_version()
+        blob = json.dumps([self.lovelace, self.themes, self.default_theme], sort_keys=True) + static_version()
         self.config_ver = hashlib.sha1(blob.encode()).hexdigest()[:10]
 
     @staticmethod
@@ -481,13 +499,15 @@ def static_version():
 
 
 THEME_COLORS = {"dark": "#0e1216", "light": "#eef1f5"}
+# iOS home-screen apps: white status bar text on dark pages, black on light ones.
+STATUS_BAR = {"dark": "black-translucent", "light": "default"}
 
 PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="{status_bar}">
 <meta name="apple-mobile-web-app-title" content="{title}">
 <meta name="theme-color" content="{theme_color}">
 <title>{title}</title>
@@ -502,7 +522,7 @@ PAGE = """<!DOCTYPE html>
 <link rel="stylesheet" href="/static/style.css?{sv}">
 <style>{css}</style>
 </head>
-<body class="{mode}" data-ver="{ver}" data-rev="{rev}" data-d="{dash}" data-v="{view}" data-e="{more}">
+<body class="theme-{mode}" data-ver="{ver}" data-rev="{rev}" data-d="{dash}" data-v="{view}" data-e="{more}">
 <div id="offline" class="offline{off}">Reconnecting to Home Assistant…</div>
 {tabs}
 <main id="view">{layout}</main>
@@ -524,7 +544,7 @@ async def page(request):
     v = request.query.get("v", "")
     more = request.query.get("e", "")
     r = await hass.render(dash, v, more)
-    html = PAGE.format(title=render.E(r["title"]), mode=r["mode"], theme_color=THEME_COLORS[r["mode"]], sv=static_version(), css=r["css"], ver=hass.config_ver,
+    html = PAGE.format(title=render.E(r["title"]), mode=r["mode"], theme_color=THEME_COLORS[r["mode"]], status_bar=STATUS_BAR[r["mode"]], sv=static_version(), css=r["css"], ver=hass.config_ver,
                        rev=hass.rev, dash=render.E(dash), view=render.E(render.view_path(r["views"][r["vidx"]], r["vidx"]) if r["views"] else ""),
                        off="" if hass.connected else " show", tabs=r["tabs"], layout=r["layout"],
                        more=render.E(more))
