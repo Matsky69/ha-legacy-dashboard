@@ -16,7 +16,8 @@ refreshes the cards when states change.
 - `language`: language for state names (`en`, `da`, ...).
 - `appearance`: `auto` (default), `dark` or `light`. With `auto` the page
   follows each view's Home Assistant theme: a theme with a light background
-  gives the light look, anything else the dark one. So if an automation puts
+  gives the light look, anything else the dark one. A view without a theme
+  uses Home Assistant's default theme. So if an automation puts
   a day theme on the view at sunrise and a night theme after sunset, the
   tablet switches with it, without a reload by hand.
 

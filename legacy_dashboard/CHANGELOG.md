@@ -95,3 +95,13 @@
   view's Home Assistant theme (light background gives the light look, so a
   day/night theme automation switches the tablet too), or force `dark` or
   `light`. Open pages switch by themselves when the theme changes.
+
+## 0.3.1
+
+- Light appearance fixes: the page class is now `theme-light`/`theme-dark`
+  (`light` clashed with the light card and centred text across the page);
+  selected pills and tile feature buttons keep their highlight; the iOS
+  status bar uses dark text on light pages.
+- Views without a theme follow Home Assistant's default theme.
+- Theme colours in `rgba()`, `#rrggbbaa`, `hsl()`, `var(--...)` or the
+  `rgb-...` variables are understood when picking light or dark.
