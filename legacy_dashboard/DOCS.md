@@ -20,6 +20,12 @@ refreshes the cards when states change.
   uses Home Assistant's default theme. So if an automation puts
   a day theme on the view at sunrise and a night theme after sunset, the
   tablet switches with it, without a reload by hand.
+- `tab_dashboards`: show the views of several dashboards in one tab bar, in
+  this order (for example `dashboard-kitchen` then `dashboard-music`). Each
+  must also be in `dashboards`. Empty (default): each dashboard shows only its
+  own views.
+  The dashboards then look alike: a view without a theme of its own takes the
+  theme of the first dashboard's first view (light or dark).
 
 ## Supported cards
 
@@ -27,7 +33,8 @@ tile, button, entities, glance, sensor, entity, heading, markdown (templates
 work), clock, weather-forecast, light, thermostat, gauge, alarm-panel,
 todo-list, shopping-list, media-control, picture, picture-entity,
 picture-glance, horizontal-stack, vertical-stack, grid, conditional,
-entity-filter and area. Card `visibility` conditions on states work; screen
+entity-filter and area, plus M3 Cards' `m3-heading-card`,
+`m3-chip-buttons-card` and `m3-media-card`. Card `visibility` conditions on states work; screen
 and user conditions are treated as visible.
 
 Custom cards fall back to a list of their `entity`/`entities`, or a short note.

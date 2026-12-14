@@ -105,3 +105,16 @@
 - Views without a theme follow Home Assistant's default theme.
 - Theme colours in `rgba()`, `#rrggbbaa`, `hsl()`, `var(--...)` or the
   `rgb-...` variables are understood when picking light or dark.
+
+## 0.4.0
+
+- M3 Cards: `m3-heading-card`, `m3-chip-buttons-card` (icons, names, states,
+  tap actions, `color` and `state_colors`) and `m3-media-card` (the room that
+  plays among its `players` with cover, title, previous/play/next, shuffle and
+  repeat, volume steps and which rooms are on; `volume_only` with source and
+  power; `hide_when_idle`).
+- New `tab_dashboards` option: one tab bar for the views of several
+  dashboards.
+- Markdown cards honour `show_empty: false`.
+- Markdown images with a Home Assistant path (`/api/...`, `/local/...`) load
+  through the app.

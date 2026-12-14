@@ -963,7 +963,10 @@ def markdown_card(ctx, cfg):
             rendered = ""
     else:
         rendered = content
-    body = ctx.d.markdown(rendered)
+    if cfg.get("show_empty") is False and not (rendered or "").strip():
+        return ""
+    body = re.sub(r'(<img[^>]*\ssrc=")(/[^"]*)"', lambda m: '%s%s"' % (m.group(1), E(ctx.image(html.unescape(m.group(2))))),
+                  ctx.d.markdown(rendered))
     return '<div class="card markdown%s">%s<div class="md">%s</div></div>' % (
         " plain" if cfg.get("text_only") else "", card_title(cfg), body)
 
@@ -1654,6 +1657,174 @@ def fallback_card(ctx, cfg):
     return '<div class="card note">%s isn\'t available on this screen</div>' % E(t)
 
 
+# --------------------------------------------------------------------------
+# M3 Cards (custom:m3-*), the parts that make sense on an old tablet
+
+
+def m3_rgb(name):
+    """An M3 colour name ('primary', 'deep-purple', '#e91e63', ...) -> (r, g, b) or None."""
+    if not name or name in ("none", "default", "disabled"):
+        return None
+    if name == "primary":
+        return (255, 183, 77)  # the app's accent, as for any "on" state
+    return color_rgb(name)
+
+
+def m3_chip(ctx, b):
+    eid = b.get("entity")
+    if b.get("visibility") and not check_conditions(ctx, b["visibility"]):
+        return ""
+    st = ctx.state(eid) if eid else None
+    rgb = None
+    if b.get("state_colors") and eid:
+        rgb = m3_rgb((b["state_colors"] or {}).get(st))
+    elif b.get("color") and (not eid or ctx.is_on(eid)):
+        rgb = m3_rgb(b["color"])
+    on = bool(rgb) or (eid and not b.get("state_colors") and ctx.is_on(eid))
+    parts = []
+    if b.get("show_icon", True) and (b.get("icon") or eid):
+        parts.append(ctx.icon(eid, b.get("icon")))
+    name = b.get("name") or (ctx.name(eid) if eid else "")
+    if name:
+        parts.append('<span class="bn">%s</span>' % E(name))
+    if b.get("show_state", True) and eid:
+        parts.append('<span class="bs">%s</span>' % ctx.state_html(eid))
+    style = "color:rgb(%d,%d,%d);background:rgba(%d,%d,%d,.18);border-color:rgba(%d,%d,%d,.5)" % (rgb * 3) if rgb else ""
+    tap = resolve_tap(ctx, b, eid, default="toggle" if eid else "none")
+    return wrap_tap(ctx, tap, "".join(parts), "chip m3c" + (" on" if on else ""), style)
+
+
+def m3_chips_card(ctx, cfg):
+    chips = "".join(m3_chip(ctx, b) for b in cfg.get("buttons") or [])
+    if not chips:
+        return ""
+    return '<div class="card m3chips%s">%s</div>' % ("" if cfg.get("wrap", True) else " nowrap", chips)
+
+
+def m3_heading_card(ctx, cfg):
+    return heading_card(ctx, {"heading": cfg.get("title") or cfg.get("heading") or "", "icon": cfg.get("icon"),
+                              "heading_style": "subtitle" if cfg.get("style") == "subtitle" else "title",
+                              "tap_action": cfg.get("tap_action")})
+
+
+MP_VOLUME_SET, MP_VOLUME_STEP, MP_TURN_ON, MP_TURN_OFF = 4, 1024, 128, 256
+MP_SHUFFLE, MP_REPEAT = 32768, 262144
+
+
+def m3_volume_row(ctx, eid, a):
+    sf = int(a.get("supported_features") or 0)
+    if a.get("volume_level") is None or not sf & (MP_VOLUME_SET | MP_VOLUME_STEP):
+        return ""
+    target = {"entity_id": eid}
+
+    def vol(step):
+        return {"domain": "media_player", "service": "volume_set", "target": target, "volume_delta": step}
+    return '<div class="frow">%s<span class="fval">%d%%</span>%s</div>' % (
+        post_button(ctx, vol(-0.05), ctx.icon(None, "mdi:volume-minus"), "fbtn"),
+        round(float(a["volume_level"]) * 100),
+        post_button(ctx, vol(0.05), ctx.icon(None, "mdi:volume-plus"), "fbtn"))
+
+
+def m3_media_card(ctx, cfg):
+    """m3-media-card: the playing room's cover, title and controls, plus which rooms play.
+
+    The card in HA follows the room that plays and lets you pick one; here it
+    shows the first of its players that plays (else one that is paused, else
+    its own entity), and the room chips show which rooms are on.
+    """
+    players = [p if isinstance(p, dict) else {"entity": p} for p in cfg.get("players") or []]
+    players = [p for p in players if p.get("entity")]
+    eid = cfg.get("entity") or (players[0]["entity"] if players else None)
+    if not eid:
+        return '<div class="card note">m3-media-card without an entity</div>'
+    if cfg.get("volume_only"):
+        return m3_volume_card(ctx, cfg, eid)
+    pick = None
+    for want in ("playing", "paused"):
+        for p in players:
+            if ctx.state(p["entity"]) == want:
+                pick = p
+                break
+        if pick:
+            break
+    if pick:
+        eid = pick["entity"]
+    else:
+        pick = next((p for p in players if p["entity"] == eid), {})
+    st = ctx.state(eid)
+    if cfg.get("hide_when_idle") and st not in ("playing", "paused"):
+        return ""
+    a = ctx.attrs(eid)
+    sf = int(a.get("supported_features") or 0)
+    room = pick.get("name") or cfg.get("name") or ctx.name(eid)
+    title = a.get("media_title") or ""
+    artist = a.get("media_artist") or a.get("media_album_name") or ""
+    active = st in ("playing", "paused")
+    art = ""
+    if a.get("entity_picture") and active:
+        art = '<img class="m3art" src="%s" alt="">' % E(ctx.image(a["entity_picture"]))
+    target = {"entity_id": eid}
+    btns = []
+    if st not in ("off", "unavailable", "unknown"):
+        if cfg.get("show_shuffle_repeat") and sf & MP_SHUFFLE:
+            btns.append(post_button(ctx, {"domain": "media_player", "service": "shuffle_set", "target": target,
+                                          "data": {"shuffle": not a.get("shuffle")}},
+                                    ctx.icon(None, "mdi:shuffle" if a.get("shuffle") else "mdi:shuffle-disabled"),
+                                    "roundbtn small" + (" sel" if a.get("shuffle") else "")))
+        if sf & MP_PREVIOUS:
+            btns.append(post_button(ctx, {"domain": "media_player", "service": "media_previous_track", "target": target},
+                                    ctx.icon(None, "mdi:skip-previous"), "roundbtn small"))
+        btns.append(post_button(ctx, {"domain": "media_player", "service": "media_play_pause", "target": target},
+                                ctx.icon(None, "mdi:pause" if st == "playing" else "mdi:play"), "roundbtn"))
+        if sf & MP_NEXT:
+            btns.append(post_button(ctx, {"domain": "media_player", "service": "media_next_track", "target": target},
+                                    ctx.icon(None, "mdi:skip-next"), "roundbtn small"))
+        if cfg.get("show_shuffle_repeat") and sf & MP_REPEAT:
+            rep_next = {"off": "all", "all": "one", "one": "off"}.get(a.get("repeat") or "off", "off")
+            btns.append(post_button(ctx, {"domain": "media_player", "service": "repeat_set", "target": target,
+                                          "data": {"repeat": rep_next}},
+                                    ctx.icon(None, {"one": "mdi:repeat-once", "all": "mdi:repeat"}.get(a.get("repeat"), "mdi:repeat-off")),
+                                    "roundbtn small" + (" sel" if a.get("repeat") in ("one", "all") else "")))
+    head = '<div class="m3head">%s<span class="m3room">%s</span><span class="sec">%s</span></div>' % (
+        ctx.icon(eid, pick.get("icon") or cfg.get("icon")), E(room), E(ctx.tstate(eid)))
+    if active and title:
+        text = '<div class="m3title">%s</div><div class="sec">%s</div>' % (E(title), E(artist))
+    else:
+        text = '<div class="m3title idle">%s</div>' % E("Nothing playing" if not active else ctx.tstate(eid))
+    vol = m3_volume_row(ctx, eid, a) if cfg.get("show_volume", True) and st not in ("off", "unavailable") else ""
+    rooms = ""
+    if len(players) > 1:
+        chips = []
+        for p in players:
+            pst = ctx.state(p["entity"])
+            on = pst in ("playing", "paused")
+            chips.append('<span class="chip m3c%s%s">%s<span class="bn">%s</span></span>' % (
+                " on" if pst == "playing" else "", " cur" if p["entity"] == eid and on else "",
+                ctx.icon(p["entity"], p.get("icon")), E(p.get("name") or ctx.name(p["entity"]))))
+        rooms = '<div class="m3rooms">%s</div>' % "".join(chips)
+    return '<div class="card m3media%s">%s%s<div class="m3body">%s<div class="mbtns2 m3btns">%s</div>%s</div>%s</div>' % (
+        " has-art" if art else "", head, art, text, "".join(btns), vol, rooms)
+
+
+def m3_volume_card(ctx, cfg, eid):
+    a = ctx.attrs(eid)
+    st = ctx.state(eid)
+    sf = int(a.get("supported_features") or 0)
+    sub = a.get("source") if cfg.get("volume_only_title") == "source" and a.get("source") else ctx.tstate(eid)
+    icon = ctx.icon(eid, cfg.get("icon"))
+    if cfg.get("icon_toggle") and sf & (MP_TURN_ON | MP_TURN_OFF):
+        svc_name = "turn_off" if st not in ("off", "standby", "unavailable") else "turn_on"
+        icon = post_button(ctx, {"domain": "media_player", "service": svc_name, "target": {"entity_id": eid}},
+                           icon, "ibox")
+    else:
+        icon = '<span class="ibox">%s</span>' % icon
+    on = st not in ("off", "standby", "unavailable", "unknown")
+    vol = m3_volume_row(ctx, eid, a) if on else ""
+    return ('<div class="card tile m3vol%s"><div class="trow">%s<div class="tbody"><span class="txt">'
+            '<span class="nm">%s</span><span class="sec">%s</span></span></div></div>%s</div>') % (
+        " on" if on else "", icon, E(cfg.get("name") or ctx.name(eid)), E(sub or ""), vol)
+
+
 CARDS = {
     "tile": tile_card, "button": button_card, "entities": entities_card, "glance": glance_card,
     "sensor": sensor_card, "entity": entity_card, "heading": heading_card, "markdown": markdown_card,
@@ -1667,6 +1838,8 @@ CARDS = {
     "grid": grid_card, "conditional": conditional_card, "entity-filter": entity_filter_card,
     "area": area_card, "history-graph": history_graph_card, "statistics-graph": statistics_graph_card,
     "statistic": statistic_card, "calendar": calendar_card, "logbook": logbook_card, "iframe": iframe_card,
+    "custom:m3-chip-buttons-card": m3_chips_card, "custom:m3-heading-card": m3_heading_card,
+    "custom:m3-media-card": m3_media_card,
 }
 
 
@@ -1875,18 +2048,23 @@ def find_view(views, v):
     return 0, views[0] if views else {}
 
 
-def render_tabs(ctx, dash, views, cur):
+def render_tabs(ctx, dash, views, cur, groups=None):
+    """The view tabs. groups: [(dashboard, views), ...] to show several dashboards' views
+    in one tab bar (the tab_dashboards option); the current dashboard must be one of them."""
     tabs = []
-    for i, view in enumerate(views):
+    if not groups or dash not in [g[0] for g in groups]:
+        groups = [(dash, views)]
+    for gdash, gviews in groups:
         if (views[cur] if views else {}).get("subview"):
             break  # like HA: a subview shows Back and its title, not the tabs
-        if view.get("subview") or (view.get("visible") is False):
-            continue
-        label = E(view.get("title") or "")
-        ic = ctx.icon(None, view["icon"]) if view.get("icon") else ""
-        cls = "tab sel" if i == cur else "tab"
-        tabs.append('<a class="%s" href="/?d=%s&amp;v=%s">%s<span>%s</span></a>' % (
-            cls, E(dash), E(view_path(view, i)), ic, label if (label or not ic) else ""))
+        for i, view in enumerate(gviews or []):
+            if view.get("subview") or (view.get("visible") is False):
+                continue
+            label = E(view.get("title") or "")
+            ic = ctx.icon(None, view["icon"]) if view.get("icon") else ""
+            cls = "tab sel" if (gdash == dash and i == cur) else "tab"
+            tabs.append('<a class="%s" href="/?d=%s&amp;v=%s">%s<span>%s</span></a>' % (
+                cls, E(gdash), E(view_path(view, i)), ic, label if (label or not ic) else ""))
     if len(tabs) < 2:
         tabs = []
     back = ""
