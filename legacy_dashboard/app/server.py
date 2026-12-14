@@ -48,7 +48,7 @@ OPTIONS_FILE = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))
 
 
 def load_options():
-    opts = {"dashboards": ["dashboard-kitchen"], "language": "en", "appearance": "auto"}
+    opts = {"dashboards": ["dashboard-kitchen"], "language": "en", "appearance": "auto", "tab_dashboards": []}
     if OPTIONS_FILE.exists():
         opts.update(json.loads(OPTIONS_FILE.read_text()))
     if os.environ.get("DASHBOARDS"):
@@ -267,7 +267,15 @@ class Hass:
             self.notify(kind="reload")
         asyncio.ensure_future(reload())
 
-    def appearance(self, view):
+    def tab_groups(self):
+        """[(dashboard, views)] for the tab_dashboards option (only dashboards this app may show)."""
+        out = []
+        for d in self.opts.get("tab_dashboards") or []:
+            if d in self.allowed_dashboards and d not in [g[0] for g in out]:
+                out.append((d, (self.lovelace.get(d) or {}).get("views") or []))
+        return out if len(out) > 1 else None
+
+    def appearance(self, view, dash=None):
         """'light' or 'dark' for a view.
 
         The appearance option can force one. With 'auto', the view's Home
@@ -278,8 +286,14 @@ class Hass:
         forced = self.opts.get("appearance", "auto")
         if forced in ("light", "dark"):
             return forced
-        # A view without a theme uses Home Assistant's default theme, as in HA.
-        name = (view or {}).get("theme") or self.default_theme
+        # Dashboards in one tab bar look alike: a view without a theme takes the
+        # theme of the first tab dashboard's first view. Otherwise a view
+        # without a theme uses Home Assistant's default theme, as in HA.
+        name = (view or {}).get("theme")
+        groups = self.tab_groups() or []
+        if not name and dash and dash in [g[0] for g in groups[1:]] and groups[0][1]:
+            name = groups[0][1][0].get("theme")
+        name = name or self.default_theme
         theme = self.themes.get(name or "")
         if not isinstance(theme, dict):
             return "dark"
@@ -478,7 +492,7 @@ class Hass:
         for _ in range(4):
             ctx = render.Ctx(self, dash, render.view_path(view, vidx))
             layout, cards, css = render.render_view(ctx, view, vidx, more)
-            tabs = render.render_tabs(ctx, dash, views, vidx)
+            tabs = render.render_tabs(ctx, dash, views, vidx, self.tab_groups())
             if not ctx.missing or not self.connected:
                 break
             await self.fetch_missing(ctx.missing)
@@ -488,7 +502,7 @@ class Hass:
         if len(self.actions) > 5000:
             self.actions = dict(ctx.actions)
         return {"layout": layout, "cards": cards, "css": css, "tabs": tabs, "views": views, "vidx": vidx,
-                "title": (view.get("title") or cfg.get("title") or dash), "mode": self.appearance(view)}
+                "title": (view.get("title") or cfg.get("title") or dash), "mode": self.appearance(view, dash)}
 
 
 def static_version():

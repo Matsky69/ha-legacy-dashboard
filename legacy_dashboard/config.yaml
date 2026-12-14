@@ -1,5 +1,5 @@
 name: Legacy Dashboard
-version: "0.3.1"
+version: "0.4.0"
 slug: legacy_dashboard
 description: Serves Home Assistant dashboards as plain HTML for old tablets (iOS 9+, Android 4.4+)
 url: https://github.com/balexandre/ha-legacy-dashboard
@@ -19,8 +19,11 @@ options:
     - dashboard-kitchen
   language: en
   appearance: auto
+  tab_dashboards: []
 schema:
   dashboards:
     - str
   language: str
   appearance: list(auto|dark|light)?
+  tab_dashboards:
+    - str?
